@@ -1,0 +1,1 @@
+"""JobPilot shared automation package."""

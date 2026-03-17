@@ -1,0 +1,26 @@
+# User Profile
+
+## Contact
+- **Name**: {name}
+- **Email**: {email}
+- **Phone**: {phone}
+- **Location**: {location}
+- **LinkedIn**: {linkedin_url}
+- **GitHub**: {github_url}
+- **Portfolio**: {portfolio_url}
+
+## Professional Identity
+- **Current/Most Recent Title**: {current_title}
+- **Years of Experience**: {years_experience}
+- **Seniority Level**: {seniority_level}
+- **Career Track**: {career_track}
+- **Domain Expertise**: {domains}
+
+## Summary
+{professional_summary}
+
+## Key Achievements
+{top_achievements}
+
+## Visa/Work Authorization
+- {visa_status}

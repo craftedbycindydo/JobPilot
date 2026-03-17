@@ -1,0 +1,51 @@
+# Job Search Preferences
+
+## Target Roles [{confidence}]
+{roles}
+
+## Preferred Stack [{confidence}]
+### Primary (used in last 2+ roles)
+{primary_stack}
+### Secondary
+{secondary_stack}
+### Interested In (GitHub/portfolio signals)
+{interested_stack}
+
+## Experience Level [{confidence}]
+{experience_level} — {reasoning}
+
+## Location [{confidence}]
+- **Preference**: {location_type}
+- **Current Location**: {current_location}
+- **Open to Relocation**: {relocation}
+- **Target Cities**: {preferred_cities}
+- **Timezone**: {timezone}
+
+## Compensation [{confidence}]
+- **Target Range**: {salary_min} - {salary_max} {currency}
+- **Market Estimate**: {market_range}
+- **Equity**: {equity_preference}
+- **Benefits Priority**: {benefits}
+
+## Company Preferences [{confidence}]
+- **Size**: {company_size} — based on: {size_reasoning}
+- **Stage**: {company_stage} — based on: {stage_reasoning}
+- **Culture Signals**: {culture_signals}
+- **Industries**: {industries}
+
+## Dealbreakers
+{dealbreakers}
+
+## Nice to Have
+{nice_to_have}
+
+## Job Boards to Search
+{job_boards}
+
+## Search Keywords
+### Primary (from target roles)
+{primary_keywords}
+### Secondary (from skills + domain)
+{secondary_keywords}
+### Company Targets (from career pattern)
+{target_companies}
