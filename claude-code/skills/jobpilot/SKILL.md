@@ -180,6 +180,59 @@ raw = evaluate(SCRAPE_JS)
 data = json.loads(raw)
 ```
 
+### Tool: Scrape Shadow DOM (SmartRecruiters, etc.)
+
+Some sites (SmartRecruiters/Visa, Bosch, etc.) use **Shadow DOM web components** — standard `document.querySelectorAll` can't reach inputs inside shadow roots. Use this recursive piercer:
+
+```javascript
+SHADOW_SCRAPE_JS = """
+(() => {
+    const fields = [];
+    function walkShadow(root, depth) {
+        if (depth > 10) return;
+        const nodes = root.querySelectorAll('*');
+        for (const el of nodes) {
+            const tag = el.tagName.toLowerCase();
+            if (['input', 'textarea', 'select'].includes(tag) && el.type !== 'hidden') {
+                const r = el.getBoundingClientRect();
+                if (r.width > 0 && r.height > 0) {
+                    fields.push({
+                        type: el.type || tag,
+                        label: el.getAttribute('aria-label') || el.placeholder || el.name || '',
+                        hostTag: root === document ? '' : (root.host?.tagName || '')
+                    });
+                }
+            }
+            if (el.shadowRoot) walkShadow(el.shadowRoot, depth + 1);
+        }
+    }
+    walkShadow(document, 0);
+
+    // Also get labels from shadow text (SmartRecruiters puts labels inside SPL-INPUT shadow roots)
+    function getShadowLabels(root) {
+        const labels = [];
+        root.querySelectorAll('*').forEach(el => {
+            if (el.shadowRoot) {
+                const texts = [];
+                const tw = document.createTreeWalker(el.shadowRoot, NodeFilter.SHOW_TEXT, null);
+                while (tw.nextNode()) {
+                    const t = tw.currentNode.textContent.trim();
+                    if (t.length > 1 && t.length < 80) texts.push(t);
+                }
+                if (texts.length > 0) labels.push({host: el.tagName, texts: texts});
+                getShadowLabels(el.shadowRoot);
+            }
+        });
+        return labels;
+    }
+
+    return JSON.stringify({fields: fields, fieldCount: fields.length});
+})()
+"""
+```
+
+**When to use:** If standard SCRAPE_JS returns 0 fields but the page visually has a form, try SHADOW_SCRAPE_JS. SmartRecruiters uses `<SPL-INPUT>`, `<SPL-DROPZONE>`, `<SPL-TEXTAREA>` web components.
+
 ### Tool: Detect Page State
 
 Before scraping, detect what kind of page you're on and what strategy to use:
@@ -441,7 +494,35 @@ After navigating, run PAGE_STATE_JS to understand what you're dealing with. Then
 - Extract iframe src and navigate directly to it, OR use embed URL shortcut
 - **Confirmed:** Stripe's apply page at `/jobs/listing/.../apply` embeds `job-boards.greenhouse.io/embed/job_app?for=stripe&token={id}`
 
-**Situation D — No form at all / 404 / expired**
+**Situation D — Lever (form on /apply page)**
+- Lever forms load directly at `jobs.lever.co/{company}/{id}/apply`
+- Standard SCRAPE_JS works. No iframes, no shadow DOM.
+- Has hCaptcha (not reCAPTCHA) — may block submission.
+- Fields: Full name, pronouns (checkboxes), email, phone, resume, LinkedIn, etc.
+
+**Situation E — Ashby (no `<form>` tag, but fields visible)**
+- Ashby uses div-based layouts, NOT `<form>` tags — `hasForm` will be `false`
+- But SCRAPE_JS still finds all inputs. Check `fieldCount > 0` instead of `hasForm`.
+- Direct apply URL: `jobs.ashbyhq.com/{company}/{id}/application`
+- Fields: Name, Email, Phone, Resume (file), LinkedIn, cover letter, custom questions.
+- Submit button: "Submit Application"
+
+**Situation F — SmartRecruiters (Shadow DOM web components)**
+- SmartRecruiters uses `<SPL-INPUT>`, `<SPL-DROPZONE>`, `<SPL-TEXTAREA>` web components
+- Standard SCRAPE_JS returns 0 fields — inputs are inside Shadow DOM
+- **Must use SHADOW_SCRAPE_JS** to pierce shadow roots
+- Apply flow: Click "I'm interested" button → redirects to oneclick-ui form
+- Fields: First name, Last name, Email, Confirm email, City, Phone, LinkedIn, Facebook, Twitter, Website, Resume (file), Message
+- Multi-step: has "Next" button, may have additional pages
+- Labels are inside shadow roots as text nodes (e.g. `[shadow: SPL-INPUT]`)
+
+**Situation G — Workday (requires account creation)**
+- Workday requires signing in or creating an account before applying
+- Apply URL shows "Sign In" / "Create Account" — NOT a direct form
+- **Strategy:** Create account first (email + password), then fill multi-step wizard
+- Complex multi-step forms. Skip if too time-consuming.
+
+**Situation H — No form at all / 404 / expired**
 - Try the universal Greenhouse embed URL fallback:
   `https://job-boards.greenhouse.io/embed/job_app?token={job_id}&for={company_slug}`
 - Or try: `https://boards.greenhouse.io/{company}/jobs/{job_id}`
@@ -450,7 +531,9 @@ After navigating, run PAGE_STATE_JS to understand what you're dealing with. Then
 
 #### Step 2: Scrape Fields
 
-Run SCRAPE_JS via evaluate(). Parse the JSON result. You'll get fields like:
+Run SCRAPE_JS via evaluate(). If 0 fields, try SHADOW_SCRAPE_JS. Parse the JSON result.
+
+Greenhouse example:
 ```
 [0] text            | First Name
 [1] text            | Last Name
@@ -465,10 +548,11 @@ Run SCRAPE_JS via evaluate(). Parse the JSON result. You'll get fields like:
 ```
 
 If you get 0 fields:
-1. Screenshot the page for debugging
-2. Check if there's a Greenhouse iframe you missed
-3. Try the embed URL fallback
-4. Skip and move on — don't spend >2 minutes per application
+1. Try SHADOW_SCRAPE_JS (SmartRecruiters and other web-component sites)
+2. Screenshot the page for debugging
+3. Check if there's an iframe you missed
+4. Try the embed URL fallback
+5. Skip and move on — don't spend >2 minutes per application
 
 #### Step 3: Map Fields to User Data
 
@@ -520,9 +604,11 @@ After clicking Submit, check for:
 - URL change to a confirmation page
 - Error messages → fix missing fields and retry
 
-### Proven URL Patterns (tested 2026-03-17, all 7 PASS)
+### Proven URL Patterns (tested 2026-03-17)
 
-| Company | URL that shows form directly | Fields found |
+**Greenhouse (all 7 PASS):**
+
+| Company | URL that shows form directly | Fields |
 |---|---|---|
 | GitLab | `job-boards.greenhouse.io/gitlab/jobs/{id}` | 37 |
 | Cloudflare | `boards.greenhouse.io/cloudflare/jobs/{id}` | 22 |
@@ -532,18 +618,44 @@ After clicking Submit, check for:
 | Airbnb | `job-boards.greenhouse.io/embed/job_app?for=airbnb&token={id}` | 26 |
 | Stripe | `job-boards.greenhouse.io/embed/job_app?for=stripe&token={id}` | 62 |
 
-**Universal fallback:** For ANY Greenhouse company, this embed URL pattern works:
-`https://job-boards.greenhouse.io/embed/job_app?for={company_slug}&token={job_id}`
+**Universal Greenhouse fallback:** `https://job-boards.greenhouse.io/embed/job_app?for={company_slug}&token={job_id}`
 
-### Common ATS Platforms
+**Lever (PASS):**
 
-| Platform | URL pattern | Form location | React-Select? | Notes |
+| Company | URL | Fields |
+|---|---|---|
+| Spotify | `jobs.lever.co/{company}/{id}/apply` | 23 |
+
+**Ashby (all 3 PASS — no `<form>` tag but fields detected):**
+
+| Company | URL | Fields |
+|---|---|---|
+| Ramp | `jobs.ashbyhq.com/ramp/{id}/application` | 9 |
+| Notion | `jobs.ashbyhq.com/notion/{id}/application` | 10 |
+| Linear | `jobs.ashbyhq.com/linear/{id}/application` | 14 |
+
+**SmartRecruiters (PASS with shadow DOM piercing):**
+
+| Company | URL | Fields | Notes |
+|---|---|---|---|
+| Visa | `jobs.smartrecruiters.com/Visa/{id}` → click "I'm interested" | 15 | Requires SHADOW_SCRAPE_JS |
+
+**Workday (BLOCKED — requires account):**
+
+| Company | URL | Status |
+|---|---|---|
+| Salesforce | `salesforce.wd12.myworkdayjobs.com/.../apply` | Requires Sign In / Create Account first |
+
+### Common ATS Platforms — Real-World Behavior
+
+| Platform | URL pattern | Scraper | Apply flow | Notes |
 |---|---|---|---|---|
-| Greenhouse | boards.greenhouse.io | Direct on page OR iframe on company site | YES (heavy) | Most common. Use embed URL for guaranteed access |
-| Lever | jobs.lever.co | Direct on page | Some | Simpler forms |
-| Ashby | jobs.ashbyhq.com | Direct on page | YES | Modern React forms |
-| Workday | *.myworkdayjobs.com | Multi-step wizard | Some | May require account creation |
-| LinkedIn | linkedin.com/jobs | Easy Apply = modal overlay | No | Requires logged-in session |
+| Greenhouse | boards.greenhouse.io | SCRAPE_JS | Direct form or embed URL | Most common. React-selects heavy. Use embed URL fallback. |
+| Lever | jobs.lever.co | SCRAPE_JS | Append `/apply` to job URL | Has hCaptcha. Simpler forms. |
+| Ashby | jobs.ashbyhq.com | SCRAPE_JS | Append `/application` to job URL | No `<form>` tag — check fieldCount not hasForm. |
+| SmartRecruiters | jobs.smartrecruiters.com | **SHADOW_SCRAPE_JS** | Click "I'm interested" → form page | Shadow DOM web components. Multi-step. |
+| Workday | *.myworkdayjobs.com | N/A | Requires account creation | Complex. Skip or handle manually. |
+| LinkedIn | linkedin.com/jobs | SCRAPE_JS | Easy Apply modal (logged in only) | Requires user's logged-in session. |
 
 ### Greenhouse-Specific Knowledge
 
@@ -557,9 +669,10 @@ After clicking Submit, check for:
 
 ### What to do when stuck
 
-1. **Screenshot** — `send_cdp("Page.captureScreenshot", {"format": "png"})` — see what's there
-2. **Check for iframe** — look for greenhouse.io iframe src, navigate to it directly
-3. **Try embed URL fallback** — `job-boards.greenhouse.io/embed/job_app?for={company}&token={id}`
+1. **Try SHADOW_SCRAPE_JS** — site may use Shadow DOM (SmartRecruiters, etc.)
+2. **Screenshot** — `send_cdp("Page.captureScreenshot", {"format": "png"})` — see what's there
+3. **Check for iframe** — look for greenhouse.io iframe src, navigate to it directly
+4. **Try embed URL fallback** — `job-boards.greenhouse.io/embed/job_app?for={company}&token={id}`
 4. **Check for Apply button** — click it, wait, re-scrape
 5. **Dismiss cookie consent** — click accept/dismiss buttons first
 6. **Log to MEMORY.md** — record what you learned for next time
