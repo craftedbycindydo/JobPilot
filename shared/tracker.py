@@ -3,7 +3,7 @@
 SQLite job application tracker for JobPilot.
 
 Tracks jobs found, applications submitted, and daily statistics.
-DB stored at ~/GitPoroject/JobPilot/workspace/tracker.db
+DB stored at workspace/tracker.db (relative to project root).
 """
 
 import argparse
@@ -14,7 +14,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Optional
 
-DB_PATH = Path.home() / "GitPoroject" / "JobPilot" / "workspace" / "tracker.db"
+# Resolve relative to this file's location: shared/ -> project root -> workspace/
+DB_PATH = Path(__file__).resolve().parent.parent / "workspace" / "tracker.db"
 
 # ---------------------------------------------------------------------------
 # Schema

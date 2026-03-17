@@ -40,7 +40,7 @@ Read the resume file and extract:
   - Company size pattern (startups vs big tech vs mid-size)
   - Remote/onsite pattern (if locations vary or mention remote)
 
-Write everything to `~/GitPoroject/JobPilot/workspace/RESUME.md` in this format:
+Write everything to `workspace/RESUME.md` in this format:
 ```markdown
 # Resume Analysis
 

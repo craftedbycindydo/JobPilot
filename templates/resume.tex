@@ -1,0 +1,62 @@
+\documentclass[10pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\geometry{letterpaper, margin=0.5in, top=0.5in, bottom=0.3in}
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=*, itemsep=0pt, topsep=0pt, parsep=0pt}
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries\uppercase}{}{0em}{}
+\titlespacing*{\section}{0pt}{4pt}{2pt}
+\usepackage{parskip}
+\setlength{\parskip}{2pt}
+\setlength{\parindent}{0pt}
+\pagestyle{empty}
+
+\begin{document}
+
+% ---- HEADER ----
+{\centering
+{\Large\bfseries FULL_NAME} \\[2pt]
+EMAIL \textbar{} PHONE \textbar{} PORTFOLIO_URL \textbar{} LINKEDIN_URL \par
+}
+
+\hrule
+\section{Education}
+
+\textbf{UNIVERSITY_1} \hfill \textbf{GRAD_DATE_1} \\
+DEGREE_1, GPA: GPA_1
+
+\textbf{UNIVERSITY_2} \hfill \textbf{GRAD_DATE_2} \\
+DEGREE_2
+
+\hrule
+\section{Skills}
+
+\textbf{Languages/Frameworks:} LANGUAGES_FRAMEWORKS \\
+\textbf{Cloud/Data:} CLOUD_DATA \\
+\textbf{AI/ML:} AI_ML \\
+\textbf{DevOps/Tools:} DEVOPS_TOOLS
+
+\hrule
+\section{Work Experience}
+
+% Repeat this block for each role
+\textbf{COMPANY -- JOB_TITLE} \hfill \textbf{START_DATE -- END_DATE}
+\begin{itemize}[label=\textbullet, labelsep=5pt, left=0pt]
+    \item ACHIEVEMENT_1
+    \item ACHIEVEMENT_2
+    \item ACHIEVEMENT_3
+\end{itemize}
+
+\hrule
+\section{Projects}
+
+% Repeat this block for each project
+\textbf{PROJECT_NAME -- PROJECT_TAGLINE} \textbar{} PROJECT_URL \hfill \textbf{PROJECT_DATES}
+\begin{itemize}[label=\textbullet, labelsep=5pt, left=0pt]
+    \item PROJECT_BULLET_1
+    \item PROJECT_BULLET_2
+    \item PROJECT_BULLET_3
+\end{itemize}
+
+\end{document}

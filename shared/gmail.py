@@ -17,7 +17,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
-WORKSPACE = Path.home() / "GitPoroject" / "JobPilot" / "workspace"
+# Resolve relative to this file's location: shared/ -> project root -> workspace/
+WORKSPACE = Path(__file__).resolve().parent.parent / "workspace"
 CREDENTIALS_PATH = WORKSPACE / "gmail_credentials.json"
 TOKEN_PATH = WORKSPACE / "gmail_token.json"
 
